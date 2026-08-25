@@ -56,8 +56,7 @@ func (b *PresetBook) IDs() []string {
 }
 
 func (s *Service) UpdatePreset(lightID string, preset Preset) error {
-	lt, err := s.reg.Get(lightID)
-	if err != nil {
+	if _, err := s.reg.Get(lightID); err != nil {
 		return err
 	}
 	if err := s.book.Save(preset); err != nil {
@@ -66,7 +65,8 @@ func (s *Service) UpdatePreset(lightID string, preset Preset) error {
 	if err := s.st.SavePreset(preset.ID, preset); err != nil {
 		return err
 	}
-	lt.Touch()
-	s.reg.Update(lt)
-	return nil
+	// 预置位调整后必须立即把新值刷新到灯具，否则追光仍按旧预置位投射，
+	// 主角会落在光区外、录像发暗。ApplyPreset 会同步 Pan/Tilt/Brightness
+	// 并 Touch 落库。
+	return s.ApplyPreset(lightID, preset)
 }
