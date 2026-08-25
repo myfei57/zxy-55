@@ -36,6 +36,22 @@ func (s *Service) SetMaintenanceLockout(liftID, reason string) error {
 	return nil
 }
 
+func (s *Service) ClearMaintenanceLockout(liftID string) error {
+	l, err := s.reg.Get(liftID)
+	if err != nil {
+		return err
+	}
+	s.board.Clear(liftID)
+	if err := s.st.ClearLockout(liftID); err != nil {
+		return err
+	}
+	l.Lockout = false
+	l.Locked = false
+	l.Touch()
+	s.reg.Update(l)
+	return nil
+}
+
 func (s *Service) MoveTo(liftID string, level float64) error {
 	l, err := s.reg.Get(liftID)
 	if err != nil {

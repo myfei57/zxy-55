@@ -25,6 +25,10 @@ func (b *LockoutBoard) Set(l Lockout) {
 	b.items[l.LiftID] = l
 }
 
+func (b *LockoutBoard) Clear(liftID string) {
+	delete(b.items, liftID)
+}
+
 func (b *LockoutBoard) IsLocked(liftID string) bool {
 	_, ok := b.items[liftID]
 	return ok
