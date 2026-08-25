@@ -10,11 +10,23 @@ func (s *Service) Run(cueID string) error {
 	if err := s.quotas.ConsumeIfExists("cue-run", 1, c.ID); err != nil {
 		return err
 	}
+	// Persist each hoist target before moving it. If the move executes first and
+	// power is lost before SavePosition lands, the on-disk target is stale: on
+	// restart Restore() drives the hoist back to the old target, which can drive
+	// it through a curtain or another bar (the collision alarm scenario). By
+	// writing the target first, the on-disk target always leads the physical
+	// position, so a mid-sequence outage replays the same forward move instead
+	// of reversing into scenery.
 	for _, move := range c.HoistMoves {
-		if err := s.hoists.Seek(move.HoistID, move.Target); err != nil {
-			return err
+		// Guard before persisting: Seek rejects a below-zero target, and writing
+		// one to disk would later make Restore() fatally abort on the bad value.
+		if move.Target < 0 {
+			return fmt.Errorf("hoist %s target below zero", move.HoistID)
 		}
 		if err := s.st.SavePosition(move.HoistID, move.Target); err != nil {
+			return err
+		}
+		if err := s.hoists.Seek(move.HoistID, move.Target); err != nil {
 			return err
 		}
 	}
